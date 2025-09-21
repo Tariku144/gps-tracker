@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>GPS Viewer</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <style>
+      #map {
+        height: 90vh;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Live Location Viewer</h2>
+    <div id="map"></div>
+
+    <script type="module">
+      import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+      import L from 'https://unpkg.com/leaflet/dist/leaflet-src.esm.js';
+
+      const SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co';
+      const SUPABASE_ANON_KEY = 'YOUR_PUBLIC_ANON_KEY';
+      const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+      const map = L.map('map').setView([9.03, 38.74], 12); // Addis Ababa default
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap',
+      }).addTo(map);
+
+      let marker = null;
+
+      async function fetchLatest() {
+        const { data, error } = await supabase
+          .from('locations')
+          .select('*')
+          .order('recorded_at', { ascending: false })
+          .limit(1);
+
+        if (error) {
+          console.error(error);
+          return;
+        }
+        if (data && data[0]) {
+          const p = data[0];
+          const latlng = [p.latitude, p.longitude];
+          if (!marker) {
+            marker = L.marker(latlng)
+              .addTo(map)
+              .bindPopup(`Device: ${p.device_id}`);
+            marker.openPopup();
+          } else {
+            marker.setLatLng(latlng);
+          }
+          map.setView(latlng, 16);
+        }
+      }
+
+      fetchLatest();
+      setInterval(fetchLatest, 5000); // refresh every 5s
+    </script>
+  </body>
+</html>

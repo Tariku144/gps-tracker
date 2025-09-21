@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>GPS Tracker</title>
+  </head>
+  <body>
+    <h2>GPS Tracker — keep this page open on the phone</h2>
+    <p id="status">Tap anywhere to start tracking...</p>
+
+    <script type="module">
+      import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+      const SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co';
+      const SUPABASE_ANON_KEY = 'YOUR_PUBLIC_ANON_KEY';
+      const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+      const DEVICE_ID = 'wife-phone-1';
+
+      const statusEl = document.getElementById('status');
+
+      async function sendLocation(lat, lng, accuracy, speed, heading) {
+        const { error } = await supabase
+          .from('locations')
+          .insert([
+            {
+              device_id: DEVICE_ID,
+              latitude: lat,
+              longitude: lng,
+              accuracy,
+              speed,
+              heading,
+            },
+          ]);
+        if (error) {
+          console.error(error);
+          statusEl.textContent = 'Send error: ' + error.message;
+        } else {
+          statusEl.textContent = `Sent: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+        }
+      }
+
+      function startTracking() {
+        if (!navigator.geolocation) {
+          alert('Geolocation not supported');
+          return;
+        }
+
+        navigator.geolocation.watchPosition(
+          (position) => {
+            const c = position.coords;
+            sendLocation(
+              c.latitude,
+              c.longitude,
+              c.accuracy,
+              c.speed,
+              c.heading
+            );
+          },
+          (err) => {
+            console.error(err);
+            statusEl.textContent = 'Geo error: ' + err.message;
+          },
+          {
+            enableHighAccuracy: true,
+            maximumAge: 5000,
+            timeout: 10000,
+          }
+        );
+      }
+
+      document.body.addEventListener(
+        'click',
+        () => {
+          startTracking();
+        },
+        { once: true }
+      );
+    </script>
+  </body>
+</html>
